@@ -59,6 +59,49 @@ class Customer(models.Model):
         return self.full_name
 
 
+class Cart(models.Model):
+    """Корзина клиента (одна корзина на одного клиента)."""
+    customer = models.OneToOneField(
+        Customer,
+        on_delete=models.CASCADE,
+        related_name="cart",
+        verbose_name="Клиент",
+    )
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Обновлено")
+
+    class Meta:
+        verbose_name = "Корзина"
+        verbose_name_plural = "Корзины"
+
+    def __str__(self):
+        return f"Корзина клиента {self.customer}"
+
+    @property
+    def total_amount(self):
+        return sum(item.total_price for item in self.items.all())
+
+
+class CartItem(models.Model):
+    """Товар в корзине (связь корзина — товар, не МКМ)."""
+    cart = models.ForeignKey(Cart, on_delete=models.CASCADE, related_name="items", verbose_name="Корзина")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, verbose_name="Товар")
+    quantity = models.PositiveIntegerField(default=1, verbose_name="Количество")
+
+    class Meta:
+        verbose_name = "Позиция корзины"
+        verbose_name_plural = "Позиции корзины"
+        constraints = [
+            models.UniqueConstraint(fields=["cart", "product"], name="unique_product_in_cart"),
+        ]
+
+    def __str__(self):
+        return f"{self.product} x {self.quantity}"
+
+    @property
+    def total_price(self):
+        return self.product.price * self.quantity
+
+
 class Order(models.Model):
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="orders", verbose_name="Клиент")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Дата создания")

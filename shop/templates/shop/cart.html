@@ -1,0 +1,93 @@
+{% extends "shop/base_store.html" %}
+{% load static %}
+
+{% block title %}Корзина — Boxing 777{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/cart.css' %}">{% endblock %}
+
+{% block content %}
+<header>
+    <h1>Корзина</h1>
+    <p>Оформление заказа боксёрской экипировки</p>
+</header>
+
+{% if not customer %}
+<section class="cart-panel">
+    <h2>Войдите как клиент</h2>
+    <p class="cart-hint">Выберите клиента, чтобы добавлять товары из каталога и оформить заказ.</p>
+    <form method="post" action="{% url 'shop:cart_select_customer' %}" class="customer-form">
+        {% csrf_token %}
+        {{ select_form.customer }}
+        <button type="submit" class="btn">Продолжить</button>
+    </form>
+</section>
+{% else %}
+<section class="cart-panel">
+    <p class="cart-client">Клиент: <strong>{{ customer.full_name }}</strong> · {{ customer.city }}</p>
+    <form method="post" action="{% url 'shop:cart_select_customer' %}" class="change-client-form">
+        {% csrf_token %}
+        {{ select_form.customer }}
+        <button type="submit" class="btn btn-secondary">Сменить клиента</button>
+    </form>
+</section>
+
+{% if items %}
+<div class="table-wrap">
+    <table class="cart-table">
+        <thead>
+            <tr>
+                <th>Товар</th>
+                <th>Цена</th>
+                <th>Кол-во</th>
+                <th>Сумма</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td>
+                    <strong>{{ item.product.name }}</strong><br>
+                    <span class="muted">{{ item.product.brand }} / {{ item.product.category }}</span>
+                </td>
+                <td>{{ item.product.price }} ₽</td>
+                <td>
+                    <form method="post" action="{% url 'shop:cart_update_item' item.pk %}" class="qty-form">
+                        {% csrf_token %}
+                        <input type="number" name="quantity" value="{{ item.quantity }}" min="1" max="{{ item.product.stock }}">
+                        <button type="submit" class="btn btn-small">OK</button>
+                    </form>
+                </td>
+                <td class="price-cell">{{ item.total_price }} ₽</td>
+                <td>
+                    <form method="post" action="{% url 'shop:cart_remove_item' item.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger btn-small">Удалить</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="3"><strong>Итого</strong></td>
+                <td colspan="2" class="price-cell"><strong>{{ total }} ₽</strong></td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+
+<div class="nav-actions cart-actions">
+    <a href="{% url 'shop:catalog' %}" class="btn btn-secondary">Продолжить покупки</a>
+    <form method="post" action="{% url 'shop:cart_checkout' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn">Оформить заказ</button>
+    </form>
+</div>
+{% else %}
+<section class="cart-empty">
+    <p>Корзина пуста.</p>
+    <a href="{% url 'shop:catalog' %}" class="btn">Перейти в каталог</a>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

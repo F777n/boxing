@@ -1,9 +1,29 @@
+from django.contrib import messages
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
-from django.shortcuts import render
 
-from .forms import BrandForm, CategoryForm, CustomerForm, OrderForm, OrderItemForm, ProductForm
-from .models import Brand, Category, Customer, Order, OrderItem, Product
+from .cart_helpers import (
+    add_product_to_cart,
+    get_cart_items,
+    get_or_create_cart,
+    get_session_customer,
+)
+from .forms import (
+    AddToCartForm,
+    BrandForm,
+    CartForm,
+    CartItemForm,
+    CategoryForm,
+    CustomerForm,
+    OrderForm,
+    OrderItemForm,
+    ProductForm,
+    SelectCustomerForm,
+)
+from .models import Brand, Cart, CartItem, Category, Customer, Order, OrderItem, Product
 
 
 def home(request):
@@ -12,7 +32,147 @@ def home(request):
 
 def catalog(request):
     products = Product.objects.select_related("category", "brand").all()
-    return render(request, "shop/catalog.html", {"products": products})
+    customer = get_session_customer(request)
+    return render(
+        request,
+        "shop/catalog.html",
+        {
+            "products": products,
+            "customer": customer,
+            "add_form": AddToCartForm(),
+        },
+    )
+
+
+def cart_view(request):
+    customer = get_session_customer(request)
+    select_form = SelectCustomerForm()
+    cart = None
+    items = []
+    total = 0
+
+    if customer:
+        cart = get_or_create_cart(customer)
+        items = list(get_cart_items(cart))
+        total = cart.total_amount
+
+    return render(
+        request,
+        "shop/cart.html",
+        {
+            "customer": customer,
+            "cart": cart,
+            "items": items,
+            "total": total,
+            "select_form": select_form,
+        },
+    )
+
+
+@require_POST
+def cart_select_customer(request):
+    form = SelectCustomerForm(request.POST)
+    if form.is_valid():
+        customer = form.cleaned_data["customer"]
+        request.session["customer_id"] = customer.pk
+        get_or_create_cart(customer)
+        messages.success(request, f"Корзина привязана к клиенту: {customer.full_name}")
+    else:
+        messages.error(request, "Выберите клиента из списка")
+    return redirect("shop:cart")
+
+
+@require_POST
+def add_to_cart(request, product_id):
+    customer = get_session_customer(request)
+    if not customer:
+        messages.warning(request, "Сначала выберите клиента на странице корзины")
+        return redirect("shop:cart")
+
+    product = get_object_or_404(Product, pk=product_id)
+    form = AddToCartForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Укажите корректное количество")
+        return redirect("shop:catalog")
+
+    quantity = form.cleaned_data["quantity"]
+    if quantity > product.stock:
+        messages.error(request, f"На складе только {product.stock} шт.")
+        return redirect("shop:catalog")
+
+    cart = get_or_create_cart(customer)
+    add_product_to_cart(cart, product, quantity)
+    messages.success(request, f"«{product.name}» добавлен в корзину")
+    return redirect("shop:catalog")
+
+
+@require_POST
+def cart_update_item(request, item_id):
+    customer = get_session_customer(request)
+    if not customer:
+        return redirect("shop:cart")
+
+    item = get_object_or_404(CartItem, pk=item_id, cart__customer=customer)
+    try:
+        quantity = int(request.POST.get("quantity", 1))
+    except (TypeError, ValueError):
+        quantity = 1
+
+    if quantity < 1:
+        item.delete()
+        messages.info(request, "Позиция удалена из корзины")
+    else:
+        if quantity > item.product.stock:
+            quantity = item.product.stock
+            messages.warning(request, f"Максимум на складе: {quantity} шт.")
+        item.quantity = quantity
+        item.save()
+        messages.success(request, "Количество обновлено")
+    return redirect("shop:cart")
+
+
+@require_POST
+def cart_remove_item(request, item_id):
+    customer = get_session_customer(request)
+    if not customer:
+        return redirect("shop:cart")
+
+    item = get_object_or_404(CartItem, pk=item_id, cart__customer=customer)
+    name = item.product.name
+    item.delete()
+    messages.info(request, f"«{name}» удалён из корзины")
+    return redirect("shop:cart")
+
+
+@require_POST
+def cart_checkout(request):
+    customer = get_session_customer(request)
+    if not customer:
+        messages.warning(request, "Сначала выберите клиента")
+        return redirect("shop:cart")
+
+    cart = get_or_create_cart(customer)
+    items = list(get_cart_items(cart))
+    if not items:
+        messages.warning(request, "Корзина пуста")
+        return redirect("shop:cart")
+
+    with transaction.atomic():
+        order = Order.objects.create(customer=customer, status="new")
+        for item in items:
+            OrderItem.objects.create(
+                order=order,
+                product=item.product,
+                quantity=item.quantity,
+            )
+            item.product.stock -= item.quantity
+            if item.product.stock < 0:
+                item.product.stock = 0
+            item.product.save(update_fields=["stock"])
+        cart.items.all().delete()
+
+    messages.success(request, f"Заказ №{order.pk} оформлен! Спасибо за покупку.")
+    return redirect("shop:cart")
 
 
 def crud_dashboard(request):
@@ -21,6 +181,8 @@ def crud_dashboard(request):
         {"title": "Бренды", "url_name": "shop:brand_list"},
         {"title": "Товары", "url_name": "shop:product_list"},
         {"title": "Клиенты", "url_name": "shop:customer_list"},
+        {"title": "Корзины", "url_name": "shop:cart_list"},
+        {"title": "Позиции корзины", "url_name": "shop:cartitem_list"},
         {"title": "Заказы", "url_name": "shop:order_list"},
         {"title": "Позиции заказа", "url_name": "shop:orderitem_list"},
     ]
@@ -208,6 +370,60 @@ class CustomerUpdateView(BaseEntityUpdateView):
 class CustomerDeleteView(BaseEntityDeleteView):
     model = Customer
     page_title = "Удалить клиента"
+
+
+class CartListView(BaseEntityListView):
+    model = Cart
+    page_title = "Корзины"
+    create_url_name = "shop:cart_create"
+    edit_url_name = "shop:cart_update"
+    delete_url_name = "shop:cart_delete"
+    list_headers = ["ID", "Клиент", "Обновлено", "Сумма"]
+    list_fields = ["id", "customer.full_name", "updated_at", "total_amount"]
+
+
+class CartCreateView(BaseEntityCreateView):
+    model = Cart
+    form_class = CartForm
+    page_title = "Создать корзину"
+
+
+class CartUpdateView(BaseEntityUpdateView):
+    model = Cart
+    form_class = CartForm
+    page_title = "Редактировать корзину"
+
+
+class CartDeleteView(BaseEntityDeleteView):
+    model = Cart
+    page_title = "Удалить корзину"
+
+
+class CartItemListView(BaseEntityListView):
+    model = CartItem
+    page_title = "Позиции корзины"
+    create_url_name = "shop:cartitem_create"
+    edit_url_name = "shop:cartitem_update"
+    delete_url_name = "shop:cartitem_delete"
+    list_headers = ["ID", "Корзина", "Товар", "Количество", "Сумма"]
+    list_fields = ["id", "cart.id", "product.name", "quantity", "total_price"]
+
+
+class CartItemCreateView(BaseEntityCreateView):
+    model = CartItem
+    form_class = CartItemForm
+    page_title = "Добавить товар в корзину"
+
+
+class CartItemUpdateView(BaseEntityUpdateView):
+    model = CartItem
+    form_class = CartItemForm
+    page_title = "Изменить позицию корзины"
+
+
+class CartItemDeleteView(BaseEntityDeleteView):
+    model = CartItem
+    page_title = "Удалить позицию корзины"
 
 
 class OrderListView(BaseEntityListView):

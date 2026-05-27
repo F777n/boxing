@@ -1,45 +1,53 @@
+{% extends "shop/base_store.html" %}
 {% load static %}
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Boxing Gear — Каталог</title>
-    <link rel="stylesheet" href="{% static 'css/base.css' %}">
-    <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
-</head>
-<body>
-    <div class="container">
-        <header>
-            <h1>Каталог</h1>
-            <p>Боксёрские принадлежности</p>
-        </header>
 
-        <p class="catalog-intro">Выберите экипировку для тренировок и соревнований.</p>
+{% block title %}Каталог — Boxing 777{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/catalog.css' %}">{% endblock %}
 
-        <section class="product-grid">
-            {% for product in products %}
-            <article class="product-card">
-                <h3>{{ product.name }}</h3>
-                <span class="price">{{ product.price }} ₽</span>
-                <p>{{ product.brand }} / {{ product.category }}</p>
-            </article>
-            {% empty %}
-            <article class="product-card">
-                <h3>Пока нет товаров</h3>
-                <p>Добавьте товары через CRUD-панель.</p>
-            </article>
-            {% endfor %}
-        </section>
+{% block content %}
+<header>
+    <h1>Каталог</h1>
+    <p>Боксёрские принадлежности</p>
+</header>
 
-        <div class="nav-actions">
-            <a href="{% url 'shop:home' %}" class="btn">На главную</a>
-            <a href="{% url 'shop:crud_dashboard' %}" class="btn">CRUD панель</a>
-        </div>
+{% if customer %}
+<p class="catalog-intro">Покупатель: <strong>{{ customer.full_name }}</strong>. Товары добавляются в вашу корзину.</p>
+{% else %}
+<p class="catalog-intro catalog-warning">Сначала <a href="{% url 'shop:cart' %}">выберите клиента в корзине</a>, чтобы добавлять товары.</p>
+{% endif %}
 
-        <footer>
-            <p>&copy; 2026 Boxing Gear</p>
-        </footer>
-    </div>
-</body>
-</html>
+<section class="product-grid">
+    {% for product in products %}
+    <article class="product-card">
+        <h3>{{ product.name }}</h3>
+        <span class="price">{{ product.price }} ₽</span>
+        <p>{{ product.brand }} / {{ product.category }}</p>
+        <p class="stock">В наличии: {{ product.stock }} шт.</p>
+        {% if customer and product.stock > 0 %}
+        <form method="post" action="{% url 'shop:add_to_cart' product.pk %}" class="add-cart-form">
+            {% csrf_token %}
+            <label>
+                Кол-во
+                <input type="number" name="quantity" value="1" min="1" max="{{ product.stock }}">
+            </label>
+            <button type="submit" class="btn">В корзину</button>
+        </form>
+        {% elif not customer %}
+        <a href="{% url 'shop:cart' %}" class="btn btn-secondary">В корзину</a>
+        {% else %}
+        <span class="out-of-stock">Нет в наличии</span>
+        {% endif %}
+    </article>
+    {% empty %}
+    <article class="product-card">
+        <h3>Пока нет товаров</h3>
+        <p>Добавьте товары через админку или CRUD.</p>
+    </article>
+    {% endfor %}
+</section>
+
+<div class="nav-actions">
+    <a href="{% url 'shop:home' %}" class="btn btn-secondary">На главную</a>
+    <a href="{% url 'shop:cart' %}" class="btn">Корзина</a>
+</div>
+{% endblock %}

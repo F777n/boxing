@@ -1,6 +1,6 @@
 from django import forms
 
-from .models import Brand, Category, Customer, Order, OrderItem, Product
+from .models import Brand, Cart, CartItem, Category, Customer, Order, OrderItem, Product
 
 
 class CategoryForm(forms.ModelForm):
@@ -37,3 +37,27 @@ class OrderItemForm(forms.ModelForm):
     class Meta:
         model = OrderItem
         fields = "__all__"
+
+
+class CartForm(forms.ModelForm):
+    class Meta:
+        model = Cart
+        fields = "__all__"
+
+
+class CartItemForm(forms.ModelForm):
+    class Meta:
+        model = CartItem
+        fields = "__all__"
+
+
+class SelectCustomerForm(forms.Form):
+    customer = forms.ModelChoiceField(
+        queryset=Customer.objects.all(),
+        label="Выберите клиента",
+        empty_label="— выберите —",
+    )
+
+
+class AddToCartForm(forms.Form):
+    quantity = forms.IntegerField(min_value=1, initial=1, label="Кол-во")

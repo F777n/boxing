@@ -1,0 +1,37 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Boxing 777{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="container">
+        <nav class="site-nav">
+            <a href="{% url 'shop:home' %}">Главная</a>
+            <a href="{% url 'shop:catalog' %}">Каталог</a>
+            <a href="{% url 'shop:cart' %}" class="nav-cart">
+                Корзина{% if cart_count %} ({{ cart_count }}){% endif %}
+            </a>
+            <a href="{% url 'shop:crud_dashboard' %}">CRUD</a>
+        </nav>
+
+        {% if messages %}
+        <ul class="messages">
+            {% for message in messages %}
+            <li class="message message-{{ message.tags }}">{{ message }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+
+        <footer>
+            <p>&copy; 2026 Boxing Gear</p>
+        </footer>
+    </div>
+</body>
+</html>

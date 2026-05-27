@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Brand, Category, Customer, Order, OrderItem, Product
+from .models import Brand, Cart, CartItem, Category, Customer, Order, OrderItem, Product
 
 
 @admin.register(Category)
@@ -34,6 +34,36 @@ class ProductAdmin(admin.ModelAdmin):
 class CustomerAdmin(admin.ModelAdmin):
     list_display = ("id", "full_name", "phone", "email", "city")
     search_fields = ("full_name", "phone", "email")
+
+
+class CartItemInline(admin.TabularInline):
+    model = CartItem
+    extra = 1
+
+
+@admin.register(Cart)
+class CartAdmin(admin.ModelAdmin):
+    list_display = ("id", "customer", "updated_at", "items_count", "total_with_currency")
+    search_fields = ("customer__full_name",)
+    inlines = [CartItemInline]
+
+    @admin.display(description="Кол-во товаров")
+    def items_count(self, obj):
+        return obj.items.count()
+
+    @admin.display(description="Сумма корзины")
+    def total_with_currency(self, obj):
+        return f"{obj.total_amount} ₽"
+
+
+@admin.register(CartItem)
+class CartItemAdmin(admin.ModelAdmin):
+    list_display = ("id", "cart", "product", "quantity", "line_total")
+    list_filter = ("cart",)
+
+    @admin.display(description="Сумма")
+    def line_total(self, obj):
+        return f"{obj.total_price} ₽"
 
 
 class OrderItemInline(admin.TabularInline):
