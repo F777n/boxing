@@ -1,0 +1,45 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boxing Gear — Каталог</title>
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
+    <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Каталог</h1>
+            <p>Боксёрские принадлежности</p>
+        </header>
+
+        <p class="catalog-intro">Выберите экипировку для тренировок и соревнований.</p>
+
+        <section class="product-grid">
+            {% for product in products %}
+            <article class="product-card">
+                <h3>{{ product.name }}</h3>
+                <span class="price">{{ product.price }} ₽</span>
+                <p>{{ product.brand }} / {{ product.category }}</p>
+            </article>
+            {% empty %}
+            <article class="product-card">
+                <h3>Пока нет товаров</h3>
+                <p>Добавьте товары через CRUD-панель.</p>
+            </article>
+            {% endfor %}
+        </section>
+
+        <div class="nav-actions">
+            <a href="{% url 'shop:home' %}" class="btn">На главную</a>
+            <a href="{% url 'shop:crud_dashboard' %}" class="btn">CRUD панель</a>
+        </div>
+
+        <footer>
+            <p>&copy; 2026 Boxing Gear</p>
+        </footer>
+    </div>
+</body>
+</html>

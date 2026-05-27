@@ -1,0 +1,26 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ page_title }}</title>
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>{{ page_title }}</h1>
+        </header>
+
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <div class="nav-actions">
+                <button class="btn" type="submit">{% if is_edit %}Сохранить{% else %}Создать{% endif %}</button>
+                <a href="{% url 'shop:crud_dashboard' %}" class="btn">Отмена</a>
+            </div>
+        </form>
+    </div>
+</body>
+</html>
